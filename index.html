@@ -531,7 +531,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 8px 16px calc(env(safe-area-inset-bottom) + 8px);
+      padding: 8px 16px max(10px, calc(env(safe-area-inset-bottom) - 10px));
       background: var(--bar-bg);
       border-top: 0.5px solid var(--bar-border);
       backdrop-filter: blur(18px);
@@ -1563,8 +1563,6 @@ In Beziehungen sind Fische romantisch, zärtlich und tief intuitiv; sie suchen s
     let latestQueuedText = "";
     let lastConfirmedText = "";
     let longPressTimer = null;
-    let secretTapCount = 0;
-    let secretTapTimer = null;
     let lastListScrollTop = 0;
     let scrollTicking = false;
     let headerLockedUntil = 0;
@@ -1949,27 +1947,9 @@ In Beziehungen sind Fische romantisch, zärtlich und tief intuitiv; sie suchen s
       listLargeTitle.addEventListener("mousedown", startTitlePress);
       listLargeTitle.addEventListener("mouseup", cancelTitlePress);
       listLargeTitle.addEventListener("mouseleave", cancelTitlePress);
-
-      searchWrap.addEventListener("click", () => {
-        secretTapCount += 1;
-        clearTimeout(secretTapTimer);
-        secretTapTimer = setTimeout(() => { secretTapCount = 0; }, 700);
-        if (secretTapCount >= 3) {
-          secretTapCount = 0;
-          openSecretMenu();
-        }
-      });
-
-      document.addEventListener("keydown", (e) => {
-        if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "k") {
-          e.preventDefault();
-          openSecretMenu();
-        }
-      });
     }
 
     // Bindings
-    foldersBtn.addEventListener("click", openSecretMenu);
     selectModeBtn.addEventListener("click", () => {
       selectMode = !selectMode;
       selectedIds.clear();
