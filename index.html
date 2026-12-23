@@ -1,0 +1,2154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Notes" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>Notes</title>
+  <style>
+    /* =====================================================================
+       iOS 26 Liquid-Glass Notes Design Tokens (Dark default + Light support)
+       ===================================================================== */
+    :root {
+      --bg-list: #000000;
+      --bg-editor: #000000;
+      --bg-card: #1c1c1e;
+      --bg-search: rgba(118, 118, 128, 0.24);
+      --fg-primary: #ffffff;
+      --fg-secondary: #8e8e93;
+      --fg-tertiary: #636366;
+      --accent: #ffcc00;
+      --hairline: rgba(84, 84, 88, 0.45);
+      --card-active: rgba(255, 255, 255, 0.08);
+      --bar-bg: rgba(24, 24, 27, 0.82);
+      --bar-border: rgba(255, 255, 255, 0.14);
+      --danger: #ff3b30;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg-list: #f2f2f7;
+        --bg-editor: #ffffff;
+        --bg-card: #ffffff;
+        --bg-search: rgba(118, 118, 128, 0.12);
+        --fg-primary: #000000;
+        --fg-secondary: #8e8e93;
+        --fg-tertiary: #aeaeb2;
+        --accent: #e5a900;
+        --hairline: rgba(60, 60, 67, 0.16);
+        --card-active: rgba(0, 0, 0, 0.05);
+        --bar-bg: rgba(249, 249, 249, 0.88);
+        --bar-border: rgba(60, 60, 67, 0.16);
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", sans-serif;
+      background: var(--bg-list);
+      color: var(--fg-primary);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
+
+    /* =====================================================================
+       View Switching (Seamless iOS Push/Pop Feel)
+       ===================================================================== */
+    .view {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+      transition: transform 0.26s cubic-bezier(0.25, 0.85, 0.3, 1);
+      will-change: transform;
+    }
+
+    .view-list {
+      background: var(--bg-list);
+      transform: translateX(-28%);
+      z-index: 1;
+    }
+
+    .view-editor {
+      background: var(--bg-editor);
+      transform: translateX(0);
+      z-index: 2;
+      box-shadow: -4px 0 18px rgba(0, 0, 0, 0.25);
+    }
+
+    .app-shell.show-list .view-list {
+      transform: translateX(0);
+    }
+
+    .app-shell.show-list .view-editor {
+      transform: translateX(100%);
+    }
+
+    /* =====================================================================
+       Notes List View & Collapsible Liquid-Glass Header
+       ===================================================================== */
+    .list-header {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      padding: calc(env(safe-area-inset-top) + 8px) 16px 10px;
+      background: var(--bg-list);
+      opacity: 1;
+      transform: translateY(0);
+      will-change: transform, opacity;
+      transition: opacity 0.2s ease,
+                  transform 0.24s cubic-bezier(0.25, 0.85, 0.3, 1);
+    }
+
+    .list-header.collapsed {
+      opacity: 0;
+      transform: translateY(-100%);
+      pointer-events: none;
+    }
+
+    .list-topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 44px;
+      gap: 10px;
+    }
+
+    .glass-circle-btn {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      border: 0.5px solid var(--bar-border);
+      background: var(--bar-bg);
+      color: var(--fg-primary);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .glass-circle-btn svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .glass-pill-group {
+      display: inline-flex;
+      align-items: center;
+      height: 44px;
+      padding: 0 6px;
+      border-radius: 999px;
+      border: 0.5px solid var(--bar-border);
+      background: var(--bar-bg);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+      gap: 2px;
+    }
+
+    .topbar-center-title {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--fg-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .large-title {
+      margin: 10px 0 2px;
+      font-size: 34px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.08;
+      color: var(--fg-primary);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .list-subtitle-count {
+      font-size: 14px;
+      color: var(--fg-secondary);
+      margin-bottom: 4px;
+    }
+
+    .list-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      overflow-anchor: none;
+      padding: calc(env(safe-area-inset-top) + 126px) 16px 118px;
+    }
+
+    .section-label {
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      margin: 16px 4px 8px;
+      color: var(--fg-primary);
+    }
+
+    .notes-group {
+      background: var(--bg-card);
+      border-radius: 20px;
+      overflow: hidden;
+    }
+
+    .note-row-wrap {
+      position: relative;
+      overflow: hidden;
+      background: var(--bg-card);
+    }
+
+    .note-row-wrap + .note-row-wrap::before {
+      content: "";
+      position: absolute;
+      top: 0;
+      left: 16px;
+      right: 0;
+      height: 0.5px;
+      background: var(--hairline);
+      z-index: 2;
+    }
+
+    .note-row-delete-bg {
+      position: absolute;
+      inset: 0 0 0 auto;
+      width: 88px;
+      background: var(--danger);
+      color: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      font-weight: 600;
+      border: 0;
+      cursor: pointer;
+    }
+
+    .note-row-inner {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      align-items: center;
+      background: var(--bg-card);
+      transition: transform 0.2s ease;
+    }
+
+    .note-row-inner.swiped {
+      transform: translateX(-88px);
+    }
+
+    .note-select-check {
+      display: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid var(--fg-tertiary);
+      margin-left: 14px;
+      flex-shrink: 0;
+      align-items: center;
+      justify-content: center;
+      color: #000000;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .select-mode .note-select-check {
+      display: inline-flex;
+    }
+
+    .note-row-inner.selected .note-select-check {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .note-row {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      min-width: 0;
+      text-align: left;
+      background: transparent;
+      border: 0;
+      padding: 13px 16px;
+      cursor: pointer;
+      color: var(--fg-primary);
+      font-family: inherit;
+    }
+
+    .note-row:active {
+      background: var(--card-active);
+    }
+
+    .note-row-title {
+      font-size: 16px;
+      font-weight: 600;
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-bottom: 2px;
+    }
+
+    .note-row-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      color: var(--fg-secondary);
+      line-height: 1.3;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+
+    .note-row-date {
+      flex-shrink: 0;
+    }
+
+    .note-row-preview {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .list-empty {
+      padding: 36px 16px;
+      text-align: center;
+      color: var(--fg-secondary);
+      font-size: 15px;
+    }
+
+    /* =====================================================================
+       Floating Bottom Liquid-Glass Dock (Search + Compose + Bulk Delete)
+       ===================================================================== */
+    .floating-bottom-dock {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px calc(env(safe-area-inset-bottom) + 10px);
+      pointer-events: none;
+    }
+
+    .floating-bottom-dock > * {
+      pointer-events: auto;
+    }
+
+    .floating-search-pill {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      height: 52px;
+      padding: 0 14px;
+      border-radius: 999px;
+      border: 0.5px solid var(--bar-border);
+      background: var(--bar-bg);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+    }
+
+    .floating-search-pill svg {
+      width: 18px;
+      height: 18px;
+      color: var(--fg-secondary);
+      flex-shrink: 0;
+      margin-right: 8px;
+    }
+
+    .search-input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      outline: 0;
+      background: transparent;
+      color: var(--fg-primary);
+      font-family: inherit;
+      font-size: 17px;
+      height: 100%;
+    }
+
+    .search-input::placeholder {
+      color: var(--fg-secondary);
+    }
+
+    .floating-compose-btn {
+      width: 52px;
+      height: 52px;
+      border-radius: 50%;
+      border: 0.5px solid var(--bar-border);
+      background: var(--bar-bg);
+      color: var(--accent);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.36);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .floating-compose-btn svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    .danger-text {
+      color: var(--danger) !important;
+    }
+
+    /* =====================================================================
+       Note Editor View
+       ===================================================================== */
+    .editor-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(env(safe-area-inset-top) + 4px) 12px 6px;
+      height: calc(env(safe-area-inset-top) + 50px);
+      background: var(--bg-editor);
+      flex-shrink: 0;
+    }
+
+    .nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: none;
+      border: 0;
+      color: var(--accent);
+      font-family: inherit;
+      font-size: 17px;
+      font-weight: 400;
+      padding: 6px 4px;
+      cursor: pointer;
+    }
+
+    .nav-btn svg {
+      width: 22px;
+      height: 22px;
+      display: block;
+    }
+
+    .editor-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      border: 0;
+      background: none;
+      color: var(--accent);
+      border-radius: 50%;
+      padding: 0;
+      cursor: pointer;
+    }
+
+    .icon-btn svg {
+      width: 22px;
+      height: 22px;
+      display: block;
+    }
+
+    .editor-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 0 20px;
+    }
+
+    /* Invisible 1-second long-press target to force re-send */
+    .editor-timestamp {
+      text-align: center;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      padding: 4px 0 12px;
+      user-select: none;
+      -webkit-user-select: none;
+      flex-shrink: 0;
+    }
+
+    .note-textarea {
+      flex: 1;
+      width: 100%;
+      min-height: 60vh;
+      border: 0;
+      outline: 0;
+      resize: none;
+      background: transparent;
+      color: var(--fg-primary);
+      font-family: inherit;
+      font-size: 17px;
+      line-height: 1.48;
+      padding: 0 0 36px;
+      margin: 0;
+      caret-color: var(--accent);
+    }
+
+    .bottom-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 16px calc(env(safe-area-inset-bottom) + 8px);
+      background: var(--bar-bg);
+      border-top: 0.5px solid var(--bar-border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      flex-shrink: 0;
+    }
+
+    /* =====================================================================
+       Hidden Secret Menu Sheet
+       ===================================================================== */
+    .secret-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 999;
+      background: rgba(0, 0, 0, 0.55);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+    }
+
+    .secret-backdrop.open {
+      display: flex;
+    }
+
+    .secret-sheet {
+      width: 100%;
+      max-width: 640px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--bg-list);
+      color: var(--fg-primary);
+      border-radius: 20px 20px 0 0;
+      padding: 14px 16px calc(env(safe-area-inset-bottom) + 22px);
+      box-shadow: 0 -10px 36px rgba(0, 0, 0, 0.45);
+    }
+
+    .secret-handle {
+      width: 38px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--fg-tertiary);
+      margin: 0 auto 12px;
+    }
+
+    .secret-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .secret-title {
+      font-size: 18px;
+      font-weight: 700;
+      margin: 0;
+    }
+
+    .secret-close {
+      background: var(--bg-search);
+      color: var(--fg-primary);
+      border: 0;
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .secret-section {
+      background: var(--bg-card);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 12px;
+    }
+
+    .secret-section-title {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--fg-secondary);
+      margin: 0 0 8px;
+    }
+
+    .cat-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .cat-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--bg-list);
+    }
+
+    .cat-item-main {
+      flex: 1;
+      text-align: left;
+      background: none;
+      border: 0;
+      color: var(--fg-primary);
+      font-size: 15px;
+      font-weight: 500;
+      cursor: pointer;
+      padding: 0;
+    }
+
+    .cat-item.active .cat-item-main {
+      color: var(--accent);
+      font-weight: 700;
+    }
+
+    .cat-item-actions {
+      display: flex;
+      gap: 6px;
+    }
+
+    .mini-btn {
+      border: 0;
+      border-radius: 8px;
+      padding: 5px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      background: var(--bg-search);
+      color: var(--fg-primary);
+      cursor: pointer;
+    }
+
+    .mini-btn.danger {
+      color: var(--danger);
+    }
+
+    .secret-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 14px;
+    }
+
+    .secret-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .secret-input {
+      flex: 1;
+      min-width: 0;
+      border: 1px solid var(--hairline);
+      border-radius: 9px;
+      padding: 8px 10px;
+      background: var(--bg-list);
+      color: var(--fg-primary);
+      font-size: 14px;
+    }
+
+    .secret-btn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .secret-action-btn {
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-weight: 600;
+      background: var(--bg-search);
+      color: var(--fg-primary);
+      cursor: pointer;
+    }
+
+    .secret-action-btn.primary {
+      background: var(--accent);
+      color: #000000;
+    }
+
+    .secret-action-btn.danger {
+      color: var(--danger);
+    }
+
+    .secret-status {
+      margin-top: 8px;
+      font-size: 12px;
+      color: var(--fg-secondary);
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div id="appShell" class="app-shell show-list">
+    <!-- ================================================================
+         VIEW 1: iOS 26 NOTES LIST
+         ================================================================ -->
+    <section id="listView" class="view view-list" aria-label="Notes list">
+      <header id="listHeader" class="list-header">
+        <div class="list-topbar">
+          <button id="foldersBtn" class="glass-circle-btn" type="button" aria-label="Folders">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 18l-6-6 6-6"/>
+            </svg>
+          </button>
+          <span id="foldersLabel" class="topbar-center-title">Notes</span>
+          <div class="glass-pill-group">
+            <button id="selectModeBtn" class="icon-btn" type="button" aria-label="Select notes" style="width:auto;padding:0 10px;border-radius:999px;font-size:14px;font-weight:600;">Select</button>
+            <button id="listMoreBtn" class="icon-btn" type="button" aria-label="More options">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <circle cx="12" cy="12" r="9.5"/>
+                <circle cx="8" cy="12" r="0.9" fill="currentColor" stroke="none"/>
+                <circle cx="12" cy="12" r="0.9" fill="currentColor" stroke="none"/>
+                <circle cx="16" cy="12" r="0.9" fill="currentColor" stroke="none"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <h1 id="listLargeTitle" class="large-title">Sternzeichen</h1>
+        <div id="notesCount" class="list-subtitle-count">12 Notes</div>
+      </header>
+
+      <main id="listScroll" class="list-scroll">
+        <div id="notesListContainer"></div>
+      </main>
+
+      <div class="floating-bottom-dock">
+        <button id="bulkDeleteBtn" class="glass-circle-btn danger-text" type="button" style="display:none;width:auto;padding:0 16px;border-radius:999px;font-size:15px;font-weight:600;">Delete</button>
+        <div id="searchWrap" class="floating-search-pill">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="11" cy="11" r="7"/>
+            <path d="M20 20l-3.5-3.5"/>
+          </svg>
+          <input id="searchInput" class="search-input" type="search" placeholder="Search" autocomplete="off" />
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="margin-right:0;margin-left:8px;">
+            <rect x="9" y="3" width="6" height="11" rx="3"/>
+            <path d="M5 11a7 7 0 0 0 14 0"/>
+            <path d="M12 18v3"/>
+          </svg>
+        </div>
+        <button id="listNewNoteBtn" class="floating-compose-btn" type="button" aria-label="New note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
+            <path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- ================================================================
+         VIEW 2: iOS NOTE EDITOR
+         ================================================================ -->
+    <section id="editorView" class="view view-editor" aria-label="Note editor">
+      <header class="editor-header">
+        <button id="backToListBtn" class="nav-btn" type="button">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 18l-6-6 6-6"/>
+          </svg>
+          <span>Notes</span>
+        </button>
+        <div class="editor-actions">
+          <button id="shareBtn" class="icon-btn" type="button" aria-label="Share">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12"/>
+              <path d="M8 7l4-4 4 4"/>
+              <path d="M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/>
+            </svg>
+          </button>
+          <button id="deleteNoteBtn" class="icon-btn" type="button" aria-label="Delete note">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6h18"/>
+              <path d="M8 6V4h8v2"/>
+              <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div class="editor-body">
+        <div id="editorTimestamp" class="editor-timestamp"></div>
+        <textarea
+          id="noteTextarea"
+          class="note-textarea"
+          placeholder=""
+          spellcheck="true"
+        ></textarea>
+      </div>
+
+      <footer class="bottom-toolbar">
+        <button class="icon-btn" type="button" aria-label="Checklist">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M8.5 12.2l2.3 2.3 4.7-4.8"/>
+          </svg>
+        </button>
+        <button class="icon-btn" type="button" aria-label="Camera">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 8h3l1.8-2.5h6.4L17 8h3a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z"/>
+            <circle cx="12" cy="14" r="3.5"/>
+          </svg>
+        </button>
+        <button class="icon-btn" type="button" aria-label="Markup">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 19l7-7 3 3-7 7-3-3z"/>
+            <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z"/>
+          </svg>
+        </button>
+        <button id="editorNewNoteBtn" class="icon-btn" type="button" aria-label="New note">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M11 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/>
+            <path d="M18.5 2.5a2.12 2.12 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+          </svg>
+        </button>
+      </footer>
+    </section>
+  </div>
+
+  <!-- ==================================================================
+       HIDDEN SECRET MENU SHEET (Categories, Bridge Controls, Defaults)
+       ================================================================== -->
+  <div id="secretBackdrop" class="secret-backdrop" role="dialog" aria-modal="true" aria-label="Category & Bridge Settings">
+    <div id="secretSheet" class="secret-sheet">
+      <div class="secret-handle"></div>
+      <div class="secret-header">
+        <h2 class="secret-title">Categories &amp; Bridge</h2>
+        <button id="secretCloseBtn" class="secret-close" type="button">Done</button>
+      </div>
+
+      <div class="secret-section">
+        <div class="secret-section-title">Categories</div>
+        <div id="categoryList" class="cat-list"></div>
+        <div class="secret-row">
+          <input id="newCategoryInput" class="secret-input" type="text" placeholder="New category name..." />
+          <button id="addCategoryBtn" class="secret-action-btn primary" type="button">Add</button>
+        </div>
+      </div>
+
+      <div class="secret-section">
+        <div class="secret-section-title">ThumperBridge Controls</div>
+        <div class="secret-row">
+          <label for="bridgeEnabledToggle">Live send on edit</label>
+          <input id="bridgeEnabledToggle" type="checkbox" checked />
+        </div>
+        <div class="secret-row">
+          <label for="bridgeUrlInput">Base URL</label>
+          <input id="bridgeUrlInput" class="secret-input" type="url" />
+        </div>
+        <div class="secret-row">
+          <label for="cooldownMsInput">Cooldown (ms)</label>
+          <input id="cooldownMsInput" class="secret-input" type="number" min="200" max="15000" step="100" style="max-width:110px;" />
+        </div>
+        <div class="secret-row">
+          <label for="minGapMsInput">Min gap (ms)</label>
+          <input id="minGapMsInput" class="secret-input" type="number" min="100" max="5000" step="50" style="max-width:110px;" />
+        </div>
+        <div class="secret-row">
+          <label for="debounceMsInput">Debounce (ms)</label>
+          <input id="debounceMsInput" class="secret-input" type="number" min="150" max="5000" step="50" style="max-width:110px;" />
+        </div>
+        <div class="secret-btn-grid">
+          <button id="forceSendBtn" class="secret-action-btn primary" type="button">Force-Send Note</button>
+          <button id="resetBridgeBtn" class="secret-action-btn" type="button">Reset Bridge Cue</button>
+        </div>
+        <div id="secretStatus" class="secret-status"></div>
+      </div>
+
+      <div class="secret-section">
+        <div class="secret-section-title">Data Management</div>
+        <div class="secret-btn-grid">
+          <button id="restoreDefaultsBtn" class="secret-action-btn danger" type="button">Restore EN/DE Zodiac</button>
+          <button id="secretNewNoteBtn" class="secret-action-btn" type="button">New Note in Category</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================================================================
+       EXACT PROVIDED THUMPERBRIDGE IIFE (VERBATIM)
+       ================================================================== -->
+  <script>
+(() => {
+  const DEFAULT_BASE_URL = "https://thumper.bensleightmagic.workers.dev";
+  const DEFAULT_COOLDOWN_MS = 2500;
+  const DEFAULT_MIN_GAP_MS = 800;
+
+  function normalizeBaseUrl(url) {
+    return String(url || DEFAULT_BASE_URL).trim().replace(/\/+$/, "");
+  }
+
+  function sanitizeCue(raw) {
+    return String(raw ?? "")
+      .replace(/[\r\n]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim()
+      .slice(0, 240);
+  }
+
+  function formatCue(sign, words) {
+    const cleanSign = sanitizeCue(sign);
+    const cleanWords = (Array.isArray(words) ? words : String(words || "").split(","))
+      .map((w) => sanitizeCue(w))
+      .filter(Boolean)
+      .slice(0, 3);
+
+    return cleanWords.length
+      ? sanitizeCue(`${cleanSign} ${cleanWords.join(", ")}`)
+      : cleanSign;
+  }
+
+  function createThumperBridge(options = {}) {
+    let baseUrl = normalizeBaseUrl(options.baseUrl);
+    const cooldownMs = Number.isFinite(options.cooldownMs)
+      ? options.cooldownMs
+      : DEFAULT_COOLDOWN_MS;
+    const minGapMs = Number.isFinite(options.minGapMs)
+      ? options.minGapMs
+      : DEFAULT_MIN_GAP_MS;
+
+    let inFlight = false;
+    let lastSentText = "";
+    let lastSentAt = 0;
+
+    function getEndpoints() {
+      return {
+        base: baseUrl,
+        send: `${baseUrl}/send`,
+        raw: `${baseUrl}/raw`,
+        poll: `${baseUrl}/poll`,
+        reset: `${baseUrl}/reset`,
+      };
+    }
+
+    function setBaseUrl(nextUrl) {
+      baseUrl = normalizeBaseUrl(nextUrl);
+      return baseUrl;
+    }
+
+    function buildSendUrl(text) {
+      const clean = sanitizeCue(text);
+      return `${baseUrl}/send?text=${encodeURIComponent(clean)}`;
+    }
+
+    async function sendCue(rawText, { force = false } = {}) {
+      const clean = sanitizeCue(rawText);
+      if (!clean) {
+        return { ok: false, skipped: "empty", text: "" };
+      }
+
+      const now = Date.now();
+      if (inFlight) {
+        return { ok: false, skipped: "in_flight", text: clean };
+      }
+      if (!force && now - lastSentAt < minGapMs) {
+        return { ok: false, skipped: "rate_limited", text: clean };
+      }
+      if (!force && clean === lastSentText && now - lastSentAt < cooldownMs) {
+        return { ok: false, skipped: "duplicate_cooldown", text: clean };
+      }
+
+      inFlight = true;
+      lastSentText = clean;
+      lastSentAt = now;
+
+      try {
+        const res = await fetch(buildSendUrl(clean), {
+          method: "GET",
+          cache: "no-store",
+          keepalive: true,
+        });
+        const body = await res.text();
+        return { ok: res.ok, status: res.status, text: clean, body };
+      } catch (err) {
+        return {
+          ok: false,
+          skipped: "network_error",
+          text: clean,
+          error: err?.message || String(err),
+        };
+      } finally {
+        inFlight = false;
+      }
+    }
+
+    function sendSignCue(sign, words, opts) {
+      return sendCue(formatCue(sign, words), opts);
+    }
+
+    async function resetCue() {
+      const res = await fetch(`${baseUrl}/reset`, {
+        method: "GET",
+        cache: "no-store",
+        keepalive: true,
+      });
+      lastSentText = "";
+      lastSentAt = 0;
+      return { ok: res.ok, status: res.status, body: await res.text() };
+    }
+
+    async function readRaw() {
+      const res = await fetch(`${baseUrl}/raw`, {
+        method: "GET",
+        cache: "no-store",
+      });
+      return res.text();
+    }
+
+    async function readPoll() {
+      const res = await fetch(`${baseUrl}/poll`, {
+        method: "GET",
+        cache: "no-store",
+      });
+      return res.json();
+    }
+
+    function resetGuards() {
+      inFlight = false;
+      lastSentText = "";
+      lastSentAt = 0;
+    }
+
+    return {
+      getEndpoints,
+      setBaseUrl,
+      sanitizeCue,
+      formatCue,
+      buildSendUrl,
+      sendCue,
+      sendSignCue,
+      resetCue,
+      readRaw,
+      readPoll,
+      resetGuards,
+    };
+  }
+
+  window.ThumperBridge = {
+    DEFAULT_BASE_URL,
+    sanitizeCue,
+    formatCue,
+    createThumperBridge,
+  };
+})();
+  </script>
+
+  <!-- ==================================================================
+       NOTES APPLICATION + SECRET MENU + TIMELESS ZODIAC PROFILES + BRIDGE
+       ================================================================== -->
+  <script>
+  (() => {
+    const STORAGE_KEY = "ios_notes_magic_v3";
+    const LEGACY_STORAGE_KEYS = ["ios_notes_magic_v2", "ios_notes_magic_v1"];
+
+    const ZODIAC_DATA = [
+      {
+        enSign: "Aries",
+        deSign: "Widder",
+        enBody: `Aries is the spark that turns hesitation into motion. Ruled by a natural pioneering drive, people born under this sign meet the world head-on with directness, curiosity, and unmistakable vitality. They prefer learning through experience rather than endless theory, and they bring a refreshing honesty to almost every room they enter. When something feels important, Aries rarely waits for permission—they step forward first and figure out the finer details along the way.
+
+Strengths & Presence
+Their greatest gifts are courage, initiative, and resilience. Aries bounces back quickly from setbacks because they instinctively look toward the next horizon rather than dwelling on old regrets. In friendships and teams, they are fiercely loyal defenders of the people they care about and often serve as the energizer who gets stalled projects moving again.
+
+Challenges & Blind Spots
+That same fire can flare into impatience, impulsiveness, or frustration when others move slowly. Aries sometimes speaks before filtering the impact of their words, or starts five exciting ventures before finishing the first. Learning when to pause, listen deeply, and pace their energy turns raw drive into lasting mastery.
+
+Love, Communication & Work
+In relationships, Aries values authenticity, playfulness, and partners who can match their independence without playing games. They communicate plainly and appreciate the same candor in return. At work, they thrive in dynamic environments that reward leadership, problem-solving, autonomy, and visible momentum.`,
+        deBody: `Der Widder ist der Funke, der Zögern in Bewegung verwandelt. Geprägt von echtem Pioniergeist begegnen Menschen dieses Zeichens der Welt offen, direkt und voller unverkennbarer Vitalität. Sie lernen lieber durch eigene Erfahrung als durch endlose Theorie und bringen eine erfrischende Ehrlichkeit in nahezu jede Situation. Wenn ihnen etwas wirklich wichtig ist, warten sie selten auf Erlaubnis – sie gehen voran und klären die Details unterwegs.
+
+Stärken & Ausstrahlung
+Ihre größten Gaben sind Mut, Eigeninitiative und innere Widerstandskraft. Widder erholen sich erstaunlich schnell von Rückschlägen, weil ihr Blick instinktiv nach vorn gerichtet ist statt in die Vergangenheit. In Freundschaften und Teams setzen sie sich leidenschaftlich für Menschen ein, die ihnen am Herzen liegen, und sind oft genau die treibende Kraft, die ins Stocken geratene Vorhaben wieder in Gang bringt.
+
+Herausforderungen & Schattenseiten
+Dieselbe Energie kann in Ungeduld, Impulsivität oder Frust umschlagen, wenn es anderen zu langsam geht. Manchmal sprechen Widder aus dem Affekt heraus, bevor sie die Wirkung ihrer Worte abwägen, oder starten fünf spannende Projekte gleichzeitig, ohne das erste abzuschließen. Die Kunst des Innehaltens und bewussten Kräfteeinteilens verwandelt ihr Feuer in nachhaltige Stärke.
+
+Liebe, Kommunikation & Beruf
+In Beziehungen schätzen Widder Echtheit, Lebendigkeit und Menschen, die ihnen auf Augenhöhe und ohne Spielchen begegnen. Sie kommunizieren klar und erwarten dieselbe Offenheit zurück. Beruflich blühen sie überall dort auf, wo Eigenverantwortung, schnelle Entscheidungen, Führungsgeist und sichtbarer Fortschritt gefragt sind.`
+      },
+      {
+        enSign: "Taurus",
+        deSign: "Stier",
+        enBody: `Taurus represents steadiness, sensory awareness, and the quiet power of endurance. Rather than rushing after fleeting trends, people born under this sign appreciate quality, comfort, and things built to last. They are grounded observers who tend to absorb a situation thoroughly before speaking or acting, giving them a calming presence that others instinctively trust.
+
+Strengths & Presence
+Reliability, patience, and practical wisdom define Taurus at its best. Once they commit to a goal, a craft, or a person, their follow-through is extraordinary. They have an innate appreciation for beauty, music, good food, and well-made objects, and they excel at turning abstract ideas into tangible, stable reality.
+
+Challenges & Blind Spots
+Because security matters so deeply, Taurus can become stubborn or overly cautious when sudden change arrives. Letting go of familiar routines, outdated opinions, or possessions that have outlived their purpose can take real effort. Practicing flexibility helps them protect their peace without closing off new possibilities.
+
+Love, Communication & Work
+In love, Taurus is devoted, affectionate, and deeply loyal, preferring consistent actions over dramatic promises. They communicate with calm deliberation and value trust built over time. In their careers, they shine in roles that reward craftsmanship, financial sense, patience, long-term planning, and steady stewardship.`,
+        deBody: `Der Stier steht für Beständigkeit, feines Sinnesempfinden und die ruhige Kraft des Durchhaltens. Statt flüchtigen Trends hinterherzulaufen, schätzen Menschen dieses Zeichens Qualität, Komfort und Dinge, die Bestand haben. Sie beobachten aufmerksam und lassen Situationen erst auf sich wirken, bevor sie urteilen oder handeln – genau diese geerdete Art macht sie für viele zu einem vertrauenswürdigen Anker.
+
+Stärken & Ausstrahlung
+Verlässlichkeit, Geduld und praktischer Sinn prägen den Stier in seiner besten Form. Hat er sich einmal für ein Ziel, ein Handwerk oder einen Menschen entschieden, ist seine Konsequenz beeindruckend. Zudem besitzt er ein ausgeprägtes Gespür für Ästhetik, Musik, Genuss und gute Arbeit und versteht es meisterhaft, Ideen in stabile Realität zu übersetzen.
+
+Herausforderungen & Schattenseiten
+Weil Sicherheit so wichtig ist, kann der Stier bei plötzlichen Veränderungen stur oder übervorsichtig reagieren. Gewohnte Routinen, vertraute Ansichten oder Dinge loszulassen, die eigentlich überholt sind, kostet ihn Überwindung. Mehr Flexibilität hilft ihm, die eigene Ruhe zu bewahren, ohne sich neuen Chancen zu verschließen.
+
+Liebe, Kommunikation & Beruf
+In der Liebe sind Stiere treu, zärtlich und tief verbunden; verlässliche Taten bedeuten ihnen mehr als große Worte. Sie kommunizieren bedacht und bauen Vertrauen Schritt für Schritt auf. Beruflich überzeugen sie überall dort, wo Sorgfalt, Geduld, Gespür für Werte, langfristiges Planen und ruhige Ausdauer gefragt sind.`
+      },
+      {
+        enSign: "Gemini",
+        deSign: "Zwillinge",
+        enBody: `Gemini is the curious mind of the zodiac, forever connecting dots between people, stories, and ideas. Quick-witted and adaptable, people born under this sign thrive on variety, conversation, and mental stimulation. They rarely see the world in black and white; instead, they instinctively notice multiple angles at once, which makes them natural translators of complex thoughts into lively, accessible language.
+
+Strengths & Presence
+Versatility, humor, and social agility are Gemini's hallmarks. They can move effortlessly between different circles, pick up new skills rapidly, and breathe lightness into heavy moments. Their curiosity keeps them youthful in spirit, always asking the next interesting question.
+
+Challenges & Blind Spots
+With so many possibilities competing for attention, Gemini can struggle with restlessness, scattered focus, or leaving promising ideas half-finished. At times, they may stay on the surface of a feeling by analyzing or joking about it instead of sitting with it directly. Choosing depth over constant novelty unlocks their full potential.
+
+Love, Communication & Work
+In relationships, Gemini craves mental rapport, banter, and freedom to stay curious together. Communication is their primary love language—silence without context feels heavier than an honest debate. At work, they excel in media, teaching, writing, strategy, sales, and any role that rewards sharp thinking and adaptability.`,
+        deBody: `Die Zwillinge sind der neugierige Geist des Tierkreises – stets dabei, Fäden zwischen Menschen, Geschichten und Ideen zu knüpfen. Schlagfertig und anpassungsfähig blühen sie auf, wenn Abwechslung, Austausch und geistige Anregung im Spiel sind. Sie betrachten die Welt selten schwarz-weiß, sondern erkennen mühelos mehrere Perspektiven zugleich, was sie zu begabten Vermittlern macht.
+
+Stärken & Ausstrahlung
+Vielseitigkeit, Humor und soziale Wendigkeit zeichnen die Zwillinge aus. Sie bewegen sich souverän zwischen unterschiedlichsten Kreisen, erfassen neue Themen rasch und bringen Leichtigkeit in ernste Momente. Ihre Neugier hält sie innerlich jung – es gibt für sie fast immer noch eine spannende Frage zu stellen.
+
+Herausforderungen & Schattenseiten
+Bei so vielen Reizen und Möglichkeiten fällt es ihnen mitunter schwer, bei einer Sache zu bleiben oder Projekte konsequent zu Ende zu bringen. Manchmal bleiben sie bei eigenen Gefühlen lieber an der Oberfläche, indem sie sie zerdenken oder weglächeln. Bewusste Tiefe statt ständiger Neuheit entfaltet ihr volles Potenzial.
+
+Liebe, Kommunikation & Beruf
+In Beziehungen brauchen Zwillinge geistige Wellenlänge, lebendigen Austausch und Raum für gemeinsame Neugier. Kommunikation ist für sie die wichtigste Sprache der Nähe. Beruflich glänzen sie in Medien, Lehre, Schreiben, Beratung, Verkauf und überall dort, wo wacher Verstand und Flexibilität zählen.`
+      },
+      {
+        enSign: "Cancer",
+        deSign: "Krebs",
+        enBody: `Cancer carries deep emotional intelligence and a strong instinct to protect what matters most. People born under this sign notice subtle shifts in tone, atmosphere, and mood long before anything is said aloud. Behind a sometimes reserved or cautious first impression lies a warm, imaginative, and fiercely caring inner world rooted in memory, loyalty, and belonging.
+
+Strengths & Presence
+Empathy, intuition, and devotion are Cancer's core strengths. They have a remarkable gift for making others feel genuinely seen and safe, whether through thoughtful gestures, quiet listening, or creating an inviting home. Their memory for emotional details helps them nurture bonds that stand the test of time.
+
+Challenges & Blind Spots
+Because they feel things so vividly, Cancer can withdraw into a protective shell when hurt, expecting others to sense what went wrong without having to spell it out. Mood swings, over-caring at their own expense, or holding onto past slights can drain their energy. Clear verbal boundaries keep their generosity healthy.
+
+Love, Communication & Work
+In relationships, Cancer seeks emotional honesty, consistency, and shared sanctuary. They often express care indirectly—by checking in, remembering favorites, or showing up reliably. At work, they excel in nurturing, creative, leadership, and people-centered roles where intuition and loyalty matter.`,
+        deBody: `Der Krebs trägt eine ausgeprägte emotionale Intelligenz und einen starken Instinkt in sich, das zu schützen, was wirklich zählt. Menschen dieses Zeichens bemerken feine Nuancen in Stimmung, Tonfall und Atmosphäre lange bevor sie ausgesprochen werden. Hinter einem anfangs manchmal zurückhaltenden Eindruck verbirgt sich eine warme, fantasievolle und tief mitfühlende Innenwelt.
+
+Stärken & Ausstrahlung
+Empathie, Intuition und Hingabe sind die zentralen Stärken des Krebses. Er besitzt die besondere Gabe, anderen das Gefühl zu geben, wirklich gesehen und sicher zu sein – durch aufmerksame Gesten, echtes Zuhören oder ein liebevoll gestaltetes Zuhause. Seine emotionale Treue lässt Bindungen entstehen, die lange tragen.
+
+Herausforderungen & Schattenseiten
+Weil Krebse so intensiv empfinden, ziehen sie sich bei Verletzungen leicht in ihr schützendes Haus zurück und hoffen manchmal, dass andere ihre Kränkung von selbst spüren. Stimmungsschwankungen, übermäßiges Kümmern oder das Festhalten an alten Verletzungen kosten viel Kraft. Klare Grenzen bewahren ihre Warmherzigkeit.
+
+Liebe, Kommunikation & Beruf
+In der Liebe sucht der Krebs emotionale Verlässlichkeit, Ehrlichkeit und ein gemeinsames Gefühl von Heimat. Zuneigung zeigt er oft still und praktisch durch Fürsorge. Beruflich gedeiht er in menschlichen, kreativen, beratenden oder leitenden Aufgaben, in denen Feingefühl und Loyalität gefragt sind.`
+      },
+      {
+        enSign: "Leo",
+        deSign: "Löwe",
+        enBody: `Leo radiates warmth, creative pride, and a natural desire to live whole-heartedly. People born under this sign bring color, generosity, and unmistakable presence into everyday life. At their core, they aren't just looking to be noticed—they want to celebrate life boldly and inspire the people around them to step into their own confidence as well.
+
+Strengths & Presence
+Generosity, loyalty, and charismatic leadership define Leo at its finest. They love lifting others up, marking milestones with flair, and defending their loved ones with unwavering devotion. Their creative instinct and courage to be seen make them natural storytellers, hosts, and motivators.
+
+Challenges & Blind Spots
+When pride takes the wheel, Leo can become overly sensitive to criticism, stubborn about admitting mistakes, or exhausted from feeling they must always perform strength. Seeking genuine appreciation from the right people—rather than validation from everyone—keeps their confidence grounded and radiant.
+
+Love, Communication & Work
+In relationships, Leo is passionate, playful, and deeply loyal, thriving with partners who offer open affection and mutual respect. They communicate expressively and from the heart. At work, they shine in leadership, entertainment, design, entrepreneurship, and any path that rewards vision and warmth.`,
+        deBody: `Der Löwe strahlt Wärme, schöpferischen Stolz und den natürlichen Wunsch aus, das Leben mit ganzem Herzen zu genießen. Menschen dieses Zeichens bringen Farbe, Großzügigkeit und eine unverwechselbare Präsenz in den Alltag. Im Kern geht es ihnen nicht nur um Aufmerksamkeit, sondern darum, mutig zu leben und auch andere in ihr eigenes Selbstvertrauen zu ermutigen.
+
+Stärken & Ausstrahlung
+Großzügigkeit, Loyalität und charismatische Führungsstärke prägen den Löwen in seiner besten Form. Er liebt es, andere aufzubauen, besondere Momente gebührend zu feiern und seine Liebsten entschlossen zu schützen. Seine Kreativität und der Mut zur Sichtbarkeit machen ihn zum geborenen Gastgeber und Motivator.
+
+Herausforderungen & Schattenseiten
+Wenn der Stolz die Oberhand gewinnt, kann der Löwe empfindlich auf Kritik reagieren, Fehler ungern zugeben oder sich überfordern, indem er ständig Stärke zeigen will. Echte Anerkennung von den richtigen Menschen statt Beifall von allen hält sein Selbstbewusstsein geerdet.
+
+Liebe, Kommunikation & Beruf
+In Beziehungen ist der Löwe leidenschaftlich, verspielt und ausgesprochen treu; er blüht bei offener Zuneigung und gegenseitigem Respekt auf. Er kommuniziert ausdrucksstark und herzlich. Beruflich überzeugt er in Führung, Kreativberufen, Bühne, Gestaltung und überall dort, wo Vision und Ausstrahlung gefragt sind.`
+      },
+      {
+        enSign: "Virgo",
+        deSign: "Jungfrau",
+        enBody: `Virgo is the attentive craftsperson of the zodiac, gifted at noticing details others overlook and bringing calm order out of complexity. People born under this sign possess a sharp, discerning mind paired with a genuine desire to be useful. They care deeply—not necessarily through grand speeches, but by refining, improving, and quietly making life work better for everyone around them.
+
+Strengths & Presence
+Precision, integrity, and practical intelligence are Virgo's signature strengths. They are thoughtful problem-solvers who quickly spot inefficiencies, logical gaps, and hidden opportunities for growth. Reliable and grounded, they earn trust by consistently doing what they say they will do.
+
+Challenges & Blind Spots
+A keen eye for improvement can easily turn inward as harsh self-criticism, perfectionism, or persistent worry. Virgo sometimes delays joy or action waiting for conditions to be spotless. Embracing "good enough for now" lets their brilliance flow without unnecessary tension.
+
+Love, Communication & Work
+In relationships, Virgo shows love through attentiveness—remembering small preferences, offering steady support, and actively listening. They appreciate clarity, honesty, and shared effort. At work, they excel in analysis, healthcare, editing, engineering, organization, and any craft that demands care.`,
+        deBody: `Die Jungfrau ist die aufmerksame Handwerkerin des Tierkreises – begabt darin, Details zu erkennen, die andere übersehen, und ruhige Ordnung in Komplexität zu bringen. Menschen dieses Zeichens verbinden einen scharfen, analytischen Verstand mit dem ehrlichen Wunsch, hilfreich zu sein. Ihre Fürsorge zeigt sich weniger in großen Gesten als darin, Dinge spürbar zu verbessern.
+
+Stärken & Ausstrahlung
+Präzision, Integrität und praktische Intelligenz sind ihre größten Stärken. Jungfrauen lösen Probleme durchdacht, entdecken rasch Schwachstellen und arbeiten zuverlässig und sauber. Ihr Vertrauen gewinnen sie nicht durch Lautstärke, sondern dadurch, dass man sich auf ihr Wort verlassen kann.
+
+Herausforderungen & Schattenseiten
+Der genaue Blick für Verbesserungen richtet sich manchmal zu hart gegen sich selbst – in Form von Perfektionismus, Selbstkritik oder anhaltendem Grübeln. Gelegentlich warten sie zu lange auf den makellosen Moment. Ein bewusstes „gut genug“ schenkt ihnen mehr Leichtigkeit.
+
+Liebe, Kommunikation & Beruf
+In Beziehungen zeigen Jungfrauen Liebe durch Aufmerksamkeit, Verlässlichkeit und echtes Zuhören. Sie schätzen Klarheit, Ehrlichkeit und gemeinsames Anpacken. Beruflich glänzen sie in Analyse, Gesundheit, Redaktion, Technik, Organisation und überall dort, wo Sorgfalt den Unterschied macht.`
+      },
+      {
+        enSign: "Libra",
+        deSign: "Waage",
+        enBody: `Libra seeks harmony, fairness, and graceful connection in both people and environments. Naturally diplomatic and observant, people born under this sign instinctively weigh multiple viewpoints before choosing a side. They have an innate sense of proportion and aesthetics, often turning ordinary spaces and tense conversations into something balanced and welcoming.
+
+Strengths & Presence
+Charm, tact, and a strong sense of justice define Libra at its best. They excel at mediating conflict, building bridges between contrasting personalities, and cultivating genuine rapport. Their appreciation for art, beauty, and thoughtful conversation enriches every community they join.
+
+Challenges & Blind Spots
+Because they value peace so highly, Libra can hesitate to make firm decisions or suppress their own preferences just to keep the room comfortable. Over time, unexpressed needs turn into quiet resentment. Practicing clean, kind honesty strengthens—rather than breaks—true harmony.
+
+Love, Communication & Work
+In relationships, Libra thrives on partnership, mutual respect, and shared beauty. They love dialogue that explores ideas and feelings with nuance. At work, they shine in law, design, negotiation, curation, hospitality, and collaborative roles that call for taste and fairness.`,
+        deBody: `Die Waage strebt nach Harmonie, Fairness und stilvoller Verbindung – sowohl im Umgang mit Menschen als auch in ihrer Umgebung. Diplomatisch und aufmerksam wägt sie instinktiv verschiedene Sichtweisen ab, bevor sie sich festlegt. Ihr ausgeprägtes Gefühl für Proportion und Ästhetik verleiht Räumen wie Gesprächen eine angenehme Ausgewogenheit.
+
+Stärken & Ausstrahlung
+Charme, Taktgefühl und ein starker Gerechtigkeitssinn zeichnen die Waage in ihrer besten Form aus. Sie vermittelt geschickt in Konflikten, baut Brücken zwischen unterschiedlichen Charakteren und pflegt mühelos gute Kontakte. Ihre Freude an Kunst, Schönheit und kultiviertem Austausch bereichert jedes Umfeld.
+
+Herausforderungen & Schattenseiten
+Aus Liebe zum Frieden zögert die Waage manchmal bei klaren Entscheidungen oder stellt eigene Wünsche zurück, um Spannungen zu vermeiden. Unausgesprochene Bedürfnisse führen jedoch auf Dauer zu innerer Unruhe. Freundliche Klarheit stärkt echte Harmonie, statt sie zu gefährden.
+
+Liebe, Kommunikation & Beruf
+In Beziehungen blüht die Waage bei Partnerschaftlichkeit, Respekt und geteilter Ästhetik auf. Sie liebt nuancierte Gespräche über Ideen und Gefühle. Beruflich überzeugt sie in Recht, Design, Verhandlung, Kultur, Gastgewerbe und allen Aufgaben mit Feingefühl und Urteilskraft.`
+      },
+      {
+        enSign: "Scorpio",
+        deSign: "Skorpion",
+        enBody: `Scorpio is drawn to truth beneath the surface. Intense, perceptive, and emotionally resolute, people born under this sign rarely settle for shallow small talk or half-hearted commitments. They instinctively sense unspoken motives and hidden dynamics, which gives them both remarkable psychological insight and a quiet, magnetic presence.
+
+Strengths & Presence
+Depth, focus, and transformative resilience are Scorpio's defining traits. When they decide to master a subject, heal a wound, or stand by someone they love, their dedication is total. They are extraordinarily courageous in facing life's complexities and often emerge from hardship wiser and stronger than before.
+
+Challenges & Blind Spots
+Protecting such a deeply feeling heart can lead Scorpio toward secrecy, guardedness, or an urge to maintain tight control. Holding onto betrayal or suspicion longer than necessary weighs heavily on their spirit. Choosing trust selectively—and releasing what cannot be changed—sets their power free.
+
+Love, Communication & Work
+In relationships, Scorpio seeks fierce honesty, loyalty, and soul-level intimacy; half-measures feel uninspiring. They communicate with weight and listen closely to what isn't said. At work, they excel in research, psychology, strategy, finance, medicine, and high-stakes investigation.`,
+        deBody: `Der Skorpion sucht die Wahrheit unter der Oberfläche. Intensiv, scharfsinnig und willensstark gibt er sich selten mit oberflächlichem Geplauder oder halben Zusagen zufrieden. Er spürt instinktiv unausgesprochene Beweggründe und verborgene Dynamiken, was ihm sowohl psychologischen Tiefblick als auch eine stille, magnetische Ausstrahlung verleiht.
+
+Stärken & Ausstrahlung
+Tiefe, Konzentration und enorme Wandlungskraft prägen den Skorpion. Entschließt er sich, ein Thema zu meistern, eine Krise zu bewältigen oder für einen Menschen einzustehen, gilt seine volle Hingabe. Er scheut die schwierigen Seiten des Lebens nicht und geht oft reifer und stärker aus ihnen hervor.
+
+Herausforderungen & Schattenseiten
+Um sein tief empfindendes Herz zu schützen, neigt der Skorpion mitunter zu Zurückhaltung, Misstrauen oder dem Wunsch nach Kontrolle. Zu langes Festhalten an Enttäuschungen bindet viel innere Kraft. Bewusstes Vertrauen und Loslassen befreien seine enorme Energie.
+
+Liebe, Kommunikation & Beruf
+In Beziehungen wünscht sich der Skorpion unbedingte Ehrlichkeit, Loyalität und echte Nähe – Halbherzigkeit berührt ihn kaum. Seine Worte haben Gewicht. Beruflich glänzt er in Forschung, Psychologie, Strategie, Finanzen, Medizin und überall dort, wo Tiefgang zählt.`
+      },
+      {
+        enSign: "Sagittarius",
+        deSign: "Schütze",
+        enBody: `Sagittarius is the explorer and philosopher of the zodiac, animated by a hunger for meaning, horizon, and authentic freedom. People born under this sign look at life as a grand journey filled with lessons, cultures, and big questions worth chasing. Their optimism isn't naive—it comes from trusting that growth waits just beyond the comfort zone.
+
+Strengths & Presence
+Open-mindedness, enthusiasm, and candor make Sagittarius energizing company. They inspire others to think larger, laugh at themselves, and question limiting habits. Whether through travel, study, or storytelling, they naturally connect isolated facts into a compelling big picture.
+
+Challenges & Blind Spots
+Restlessness and blunt honesty can occasionally trip them up. Sagittarius may promise more than they can finish when swept up by a new vision, or deliver sharp truths without noticing how they land. Grounding big ideas in steady follow-through keeps their arrow flying true.
+
+Love, Communication & Work
+In relationships, Sagittarius seeks a companion in adventure—someone who respects personal freedom while sharing curiosity and laughter. They communicate directly and enthusiastically. At work, they thrive in education, publishing, travel, entrepreneurship, coaching, and big-picture strategy.`,
+        deBody: `Der Schütze ist der Entdecker und Philosoph des Tierkreises, angetrieben von der Sehnsucht nach Sinn, Weite und echter Freiheit. Menschen dieses Zeichens betrachten das Leben als große Reise voller Erfahrungen, Kulturen und spannender Fragen. Ihr Optimismus ist nicht naiv, sondern wurzelt im Vertrauen darauf, dass Wachstum jenseits der Komfortzone wartet.
+
+Stärken & Ausstrahlung
+Offenheit, Begeisterung und Ehrlichkeit machen den Schützen zu einer mitreißenden Begleitung. Er ermutigt andere, größer zu denken, über sich selbst zu lachen und enge Grenzen zu hinterfragen. Ob auf Reisen, im Studium oder im Gespräch – er erkennt mühelos das große Ganze.
+
+Herausforderungen & Schattenseiten
+Unruhe und allzu direkte Offenheit können ihm gelegentlich im Weg stehen. Begeistert von neuen Visionen verspricht er manchmal mehr, als er zu Ende führt, oder spricht Wahrheiten ohne Rücksicht auf den Ton aus. Beständigkeit gibt seinem Weitblick echte Durchschlagskraft.
+
+Liebe, Kommunikation & Beruf
+In Beziehungen sucht der Schütze einen Partner für gemeinsame Abenteuer, der Freiheit respektiert und Neugier teilt. Er kommuniziert offen und lebendig. Beruflich blüht er in Bildung, Medien, Reisen, Unternehmertum, Coaching und strategischer Entwicklung auf.`
+      },
+      {
+        enSign: "Capricorn",
+        deSign: "Steinbock",
+        enBody: `Capricorn embodies quiet ambition, self-mastery, and respect for time. Rather than chasing shortcuts, people born under this sign understand that anything truly worthwhile is built stone by stone. Beneath a composed, pragmatic exterior often lives a dry sense of humor, deep loyalty, and a surprisingly tender devotion to the people they let inside.
+
+Strengths & Presence
+Discipline, accountability, and strategic foresight define Capricorn at its strongest. They stay calm under pressure, honor their commitments, and turn long-range visions into measurable milestones. Others often turn to them when real responsibility needs steady hands.
+
+Challenges & Blind Spots
+Carrying so much responsibility can make Capricorn overly self-reliant, skeptical of rest, or hesitant to reveal vulnerability. Measuring self-worth strictly by achievement drains the joy from the climb itself. Allowing play, warmth, and shared support keeps their success deeply fulfilling.
+
+Love, Communication & Work
+In relationships, Capricorn is steady, protective, and serious about building a reliable future together. They express affection through dedication and consistency rather than flashy displays. At work, they excel in management, architecture, engineering, law, finance, and lasting institutions.`,
+        deBody: `Der Steinbock verkörpert ruhigen Ehrgeiz, Selbstdisziplin und Respekt vor der Zeit. Statt Abkürzungen zu suchen, wissen Menschen dieses Zeichens, dass wirklich Wertvolles Stein für Stein aufgebaut wird. Hinter einer gefassten, pragmatischen Haltung verbergen sich oft trockener Humor, tiefe Loyalität und große Verlässlichkeit.
+
+Stärken & Ausstrahlung
+Disziplin, Verantwortungsbewusstsein und strategischer Weitblick prägen den Steinbock. Er bleibt unter Druck ruhig, hält seine Zusagen ein und verwandelt langfristige Ziele in erreichbare Etappen. Wenn echte Verantwortung ruhige Hände braucht, wendet man sich instinktiv an ihn.
+
+Herausforderungen & Schattenseiten
+So viel Pflichtgefühl führt leicht dazu, dass der Steinbock alles allein tragen will, Pausen unterschätzt oder Verletzlichkeit verbirgt. Wer den eigenen Wert nur an Leistung misst, verliert die Freude am Weg. Raum für Leichtigkeit und gegenseitige Unterstützung macht Erfolg erst wirklich erfüllend.
+
+Liebe, Kommunikation & Beruf
+In Beziehungen ist der Steinbock beständig, beschützend und ernsthaft daran interessiert, gemeinsam eine verlässliche Zukunft zu gestalten. Zuneigung zeigt sich in Taten. Beruflich glänzt er in Führung, Architektur, Technik, Recht, Finanzen und langfristigen Projekten.`
+      },
+      {
+        enSign: "Aquarius",
+        deSign: "Wassermann",
+        enBody: `Aquarius is the independent thinker and future-oriented visionary of the zodiac. People born under this sign naturally question tradition for its own sake, asking instead how systems, communities, and ideas could work more freely and fairly. Original without trying too hard, they value authenticity, intellectual honesty, and the freedom to walk their own path.
+
+Strengths & Presence
+Inventiveness, objectivity, and humanitarian insight are Aquarius's hallmarks. They can step back from emotional noise to spot patterns others miss, often seeing tomorrow's shifts well before they arrive. In friendships, they are fiercely loyal allies who celebrate individuality rather than conformity.
+
+Challenges & Blind Spots
+Living so strongly in the realm of ideas can sometimes make Aquarius appear detached, contrarian, or hesitant to engage with messy everyday emotions. Being right on principle feels less important than staying connected to actual people. Bridging head and heart brings their ideals to life.
+
+Love, Communication & Work
+In relationships, Aquarius values friendship as the foundation of love—needing mental stimulation, trust, and breathing room to remain themselves. They communicate candidly and thoughtfully. At work, they thrive in technology, science, social innovation, design, media, and progressive teams.`,
+        deBody: `Der Wassermann ist der unabhängige Denker und zukunftsorientierte Visionär des Tierkreises. Menschen dieses Zeichens hinterfragen Traditionen nicht aus Trotz, sondern weil sie wissen wollen, wie Systeme, Gemeinschaften und Ideen freier und fairer funktionieren können. Authentizität und geistige Unabhängigkeit sind ihnen wichtiger als Anpassung.
+
+Stärken & Ausstrahlung
+Erfindungsgeist, Objektivität und gesellschaftlicher Weitblick zeichnen den Wassermann aus. Er kann aus dem emotionalen Trubel heraustreten und Muster erkennen, die andere übersehen – oft spürt er künftige Entwicklungen früh. In Freundschaften ist er ein treuer Verbündeter, der Individualität ausdrücklich feiert.
+
+Herausforderungen & Schattenseiten
+Wer so sehr in Ideen lebt, wirkt nach außen mitunter distanziert, widersprüchlich oder zurückhaltend bei allzu emotionalen Themen. Recht zu behalten ist weniger wichtig, als mit echten Menschen in Verbindung zu bleiben. Wenn Kopf und Herz zusammenfinden, werden seine Visionen lebendig.
+
+Liebe, Kommunikation & Beruf
+In Beziehungen braucht der Wassermann Freundschaft als Basis, geistigen Austausch, Vertrauen und Luft zum Atmen. Er kommuniziert offen und reflektiert. Beruflich blüht er in Technik, Wissenschaft, Innovation, Design, Medien und zukunftsorientierten Teams auf.`
+      },
+      {
+        enSign: "Pisces",
+        deSign: "Fische",
+        enBody: `Pisces moves through the world with heightened imagination, compassion, and intuitive sensitivity. People born under this sign feel the unspoken currents beneath everyday reality, easily bridging art, emotion, and quiet spirituality. Gentle on the surface yet remarkably adaptable, they understand human imperfection better than almost anyone and respond to it with grace.
+
+Strengths & Presence
+Creativity, empathy, and emotional fluidity are Pisces's defining gifts. They possess a natural poetic sensibility that translates feelings into music, imagery, words, or comforting presence. In difficult moments, their kindness and non-judgmental listening offer rare relief.
+
+Challenges & Blind Spots
+Absorbing everyone else's moods can blur Pisces's sense of where they end and others begin. When life feels harsh or chaotic, escapism, procrastination, or blurred boundaries become tempting detours. Grounded routines and clear limits allow their compassion to flow without depletion.
+
+Love, Communication & Work
+In relationships, Pisces is romantic, tender, and deeply intuitive, seeking emotional resonance and soulful understanding. They often communicate through nuance, warmth, and shared atmosphere. At work, they shine in the arts, healing professions, film, music, writing, and empathetic leadership.`,
+        deBody: `Die Fische bewegen sich mit ausgeprägter Vorstellungskraft, Mitgefühl und intuitiver Sensibilität durch die Welt. Menschen dieses Zeichens spüren die leisen Unterströmungen des Alltags und verbinden mühelos Kunst, Gefühl und stille Tiefe. Sanft im Auftreten und zugleich erstaunlich anpassungsfähig begegnen sie menschlichen Schwächen mit Verständnis.
+
+Stärken & Ausstrahlung
+Kreativität, Empathie und emotionale Beweglichkeit sind ihre größten Gaben. Sie besitzen ein natürliches Gespür für Poesie und übersetzen Stimmungen in Musik, Bilder, Worte oder einfach tröstende Präsenz. In schweren Zeiten schenken ihre Güte und ihr urteilsfreies Zuhören echte Entlastung.
+
+Herausforderungen & Schattenseiten
+Wer die Stimmungen anderer so stark aufnimmt, verliert manchmal das Gefühl dafür, wo das Eigene endet. Wird der Alltag zu rau, locken Rückzug, Aufschieben oder verschwommene Grenzen. Feste Routinen und klare Linien schützen ihre Kraft, ohne ihr Mitgefühl zu verhärten.
+
+Liebe, Kommunikation & Beruf
+In Beziehungen sind Fische romantisch, zärtlich und tief intuitiv; sie suchen seelische Resonanz und echtes Verstandenwerden. Ihre Kommunikation lebt von Wärme und Zwischentönen. Beruflich glänzen sie in Kunst, Heilberufen, Film, Musik, Schreiben und einfühlsamer Begleitung.`
+      }
+    ];
+
+    function buildDefaultState() {
+      const now = Date.now();
+      const enNotes = ZODIAC_DATA.map((z, i) => ({
+        id: `zodiac-en-${i}`,
+        text: `${z.enSign}\n${z.enBody}`,
+        updatedAt: now - i * 60000,
+        pinned: i < 2
+      }));
+      const deNotes = ZODIAC_DATA.map((z, i) => ({
+        id: `zodiac-de-${i}`,
+        text: `${z.deSign}\n${z.deBody}`,
+        updatedAt: now - i * 60000,
+        pinned: i < 2
+      }));
+
+      return {
+        schemaVersion: 3,
+        activeCategoryId: "sternzeichen",
+        activeNoteId: deNotes[0].id,
+        bridgeEnabled: true,
+        bridgeBaseUrl: window.ThumperBridge.DEFAULT_BASE_URL,
+        cooldownMs: 2500,
+        minGapMs: 450,
+        debounceMs: 500,
+        categories: [
+          { id: "sternzeichen", name: "Sternzeichen", builtIn: true, notes: deNotes },
+          { id: "star-signs", name: "Star signs", builtIn: true, notes: enNotes },
+          {
+            id: "personal",
+            name: "Personal",
+            builtIn: false,
+            notes: [
+              {
+                id: "personal-1",
+                text: "Scratchpad\nQuick thoughts and reminders.",
+                updatedAt: now,
+                pinned: false
+              }
+            ]
+          }
+        ]
+      };
+    }
+
+    function migrateToV3(parsed) {
+      const defaults = buildDefaultState();
+      const defaultDe = defaults.categories.find((c) => c.id === "sternzeichen");
+      const defaultEn = defaults.categories.find((c) => c.id === "star-signs");
+
+      const idMap = {
+        "cat-zodiac-de": "sternzeichen",
+        "cat-zodiac-en": "star-signs",
+        "cat-personal": "personal"
+      };
+
+      const existingCats = Array.isArray(parsed?.categories) ? parsed.categories : [];
+      const customCats = [];
+
+      existingCats.forEach((c) => {
+        const mappedId = idMap[c.id] || c.id;
+        if (mappedId === "sternzeichen" || mappedId === "star-signs") return;
+        customCats.push({
+          ...c,
+          id: mappedId
+        });
+      });
+
+      const hasPersonal = customCats.some((c) => c.id === "personal");
+      if (!hasPersonal) {
+        const defaultPersonal = defaults.categories.find((c) => c.id === "personal");
+        if (defaultPersonal) customCats.push(defaultPersonal);
+      }
+
+      const categories = [defaultDe, defaultEn, ...customCats];
+      const migratedActiveId = idMap[parsed?.activeCategoryId] || parsed?.activeCategoryId;
+      const validActive = categories.some((c) => c.id === migratedActiveId);
+      const activeCategoryId = validActive ? migratedActiveId : "sternzeichen";
+      const activeCat = categories.find((c) => c.id === activeCategoryId) || defaultDe;
+
+      return {
+        ...defaults,
+        ...parsed,
+        schemaVersion: 3,
+        activeCategoryId,
+        activeNoteId: activeCat.notes[0]?.id || defaultDe.notes[0].id,
+        categories
+      };
+    }
+
+    function loadState() {
+      try {
+        const rawV3 = localStorage.getItem(STORAGE_KEY);
+        if (rawV3) {
+          const parsed = JSON.parse(rawV3);
+          if (parsed && Array.isArray(parsed.categories) && parsed.categories.length) {
+            if (parsed.schemaVersion === 3) {
+              const hasActive = parsed.categories.some((c) => c.id === parsed.activeCategoryId);
+              const fallbackCat =
+                parsed.categories.find((c) => c.id === "sternzeichen") || parsed.categories[0];
+              return {
+                ...buildDefaultState(),
+                ...parsed,
+                activeCategoryId: hasActive ? parsed.activeCategoryId : fallbackCat.id
+              };
+            }
+            const migrated = migrateToV3(parsed);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+            return migrated;
+          }
+        }
+
+        for (const legacyKey of LEGACY_STORAGE_KEYS) {
+          const legacyRaw = localStorage.getItem(legacyKey);
+          if (legacyRaw) {
+            const legacyParsed = JSON.parse(legacyRaw);
+            if (legacyParsed && Array.isArray(legacyParsed.categories)) {
+              const migrated = migrateToV3(legacyParsed);
+              localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+              return migrated;
+            }
+          }
+        }
+      } catch (_) {}
+      return buildDefaultState();
+    }
+
+    let state = loadState();
+    let bridge = createBridgeFromState();
+
+    function createBridgeFromState() {
+      return window.ThumperBridge.createThumperBridge({
+        baseUrl: state.bridgeBaseUrl || window.ThumperBridge.DEFAULT_BASE_URL,
+        cooldownMs: Number.isFinite(Number(state.cooldownMs)) ? Number(state.cooldownMs) : 2500,
+        minGapMs: Number.isFinite(Number(state.minGapMs)) ? Number(state.minGapMs) : 450
+      });
+    }
+
+    // DOM references
+    const appShell = document.getElementById("appShell");
+    const listHeader = document.getElementById("listHeader");
+    const foldersBtn = document.getElementById("foldersBtn");
+    const selectModeBtn = document.getElementById("selectModeBtn");
+    const bulkDeleteBtn = document.getElementById("bulkDeleteBtn");
+    const listLargeTitle = document.getElementById("listLargeTitle");
+    const searchWrap = document.getElementById("searchWrap");
+    const searchInput = document.getElementById("searchInput");
+    const listScroll = document.getElementById("listScroll");
+    const notesListContainer = document.getElementById("notesListContainer");
+    const notesCount = document.getElementById("notesCount");
+    const listNewNoteBtn = document.getElementById("listNewNoteBtn");
+    const backToListBtn = document.getElementById("backToListBtn");
+    const editorNewNoteBtn = document.getElementById("editorNewNoteBtn");
+    const deleteNoteBtn = document.getElementById("deleteNoteBtn");
+    const shareBtn = document.getElementById("shareBtn");
+    const editorTimestamp = document.getElementById("editorTimestamp");
+    const noteTextarea = document.getElementById("noteTextarea");
+
+    // Secret menu DOM
+    const secretBackdrop = document.getElementById("secretBackdrop");
+    const secretCloseBtn = document.getElementById("secretCloseBtn");
+    const categoryListEl = document.getElementById("categoryList");
+    const newCategoryInput = document.getElementById("newCategoryInput");
+    const addCategoryBtn = document.getElementById("addCategoryBtn");
+    const bridgeEnabledToggle = document.getElementById("bridgeEnabledToggle");
+    const bridgeUrlInput = document.getElementById("bridgeUrlInput");
+    const cooldownMsInput = document.getElementById("cooldownMsInput");
+    const minGapMsInput = document.getElementById("minGapMsInput");
+    const debounceMsInput = document.getElementById("debounceMsInput");
+    const forceSendBtn = document.getElementById("forceSendBtn");
+    const resetBridgeBtn = document.getElementById("resetBridgeBtn");
+    const secretStatus = document.getElementById("secretStatus");
+    const restoreDefaultsBtn = document.getElementById("restoreDefaultsBtn");
+    const secretNewNoteBtn = document.getElementById("secretNewNoteBtn");
+
+    let selectMode = false;
+    let selectedIds = new Set();
+    let debounceTimer = null;
+    let retryTimer = null;
+    let latestQueuedText = "";
+    let lastConfirmedText = "";
+    let longPressTimer = null;
+    let secretTapCount = 0;
+    let secretTapTimer = null;
+    let lastListScrollTop = 0;
+    let scrollTicking = false;
+    let headerLockedUntil = 0;
+    let isHeaderCollapsed = false;
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (_) {}
+    }
+
+    function getActiveCategory() {
+      return state.categories.find((c) => c.id === state.activeCategoryId) || state.categories[0];
+    }
+
+    function getActiveNote() {
+      const cat = getActiveCategory();
+      let note = cat.notes.find((n) => n.id === state.activeNoteId);
+      if (!note) {
+        note = cat.notes[0] || {
+          id: "note-" + Date.now(),
+          text: "",
+          updatedAt: Date.now(),
+          pinned: false
+        };
+        if (!cat.notes.length) cat.notes.push(note);
+        state.activeNoteId = note.id;
+      }
+      return note;
+    }
+
+    function formatEditorDate(ts) {
+      const d = new Date(ts);
+      return (
+        d.toLocaleDateString([], { day: "numeric", month: "long", year: "numeric" }) +
+        " at " +
+        d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      );
+    }
+
+    function formatListDate(ts) {
+      const d = new Date(ts);
+      const dd = String(d.getDate()).padStart(2, "0");
+      const mm = String(d.getMonth() + 1).padStart(2, "0");
+      const yy = String(d.getFullYear()).slice(-2);
+      return `${dd}.${mm}.${yy}`;
+    }
+
+    function getChronologicalBucket(ts) {
+      const now = new Date();
+      const d = new Date(ts);
+      if (d.getFullYear() === now.getFullYear()) {
+        return d.toLocaleDateString("en-US", { month: "long" });
+      }
+      return String(d.getFullYear());
+    }
+
+    function extractTitleAndPreview(text) {
+      const lines = String(text || "").split(/\r?\n/);
+      const first = (lines[0] || "").trim();
+      const rest = lines.slice(1).join(" ").replace(/\s+/g, " ").trim();
+      return {
+        title: first || "New Note",
+        preview: rest || "No additional text"
+      };
+    }
+
+    async function flushCue(force = false) {
+      clearTimeout(debounceTimer);
+      clearTimeout(retryTimer);
+      if (!force && !state.bridgeEnabled) return;
+
+      const clean = bridge.sanitizeCue(noteTextarea.value);
+      if (!clean) return;
+      if (!force && clean === lastConfirmedText) return;
+
+      latestQueuedText = clean;
+      try {
+        const result = await bridge.sendCue(clean, { force });
+        if (result && result.ok) {
+          lastConfirmedText = clean;
+          secretStatus.textContent = `Sent: ${clean}`;
+          return;
+        }
+        if (
+          result &&
+          (result.skipped === "in_flight" ||
+            result.skipped === "rate_limited" ||
+            result.skipped === "network_error")
+        ) {
+          const waitMs = result.skipped === "rate_limited" ? 500 : 850;
+          retryTimer = setTimeout(() => {
+            const current = bridge.sanitizeCue(noteTextarea.value);
+            if (current && current === latestQueuedText) flushCue(false);
+          }, waitMs);
+        }
+      } catch (_) {}
+    }
+
+    function scheduleFlush() {
+      if (!state.bridgeEnabled) return;
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => flushCue(false), Number(state.debounceMs) || 500);
+    }
+
+    async function silentResetCue() {
+      clearTimeout(debounceTimer);
+      clearTimeout(retryTimer);
+      latestQueuedText = "";
+      lastConfirmedText = "";
+      try {
+        await bridge.resetCue();
+        secretStatus.textContent = "Bridge reset";
+      } catch (_) {}
+    }
+
+    function deleteNotesByIds(ids) {
+      const cat = getActiveCategory();
+      cat.notes = cat.notes.filter((n) => !ids.has(n.id));
+      if (!cat.notes.length) {
+        cat.notes.push({
+          id: "note-" + Date.now(),
+          text: "",
+          updatedAt: Date.now(),
+          pinned: false
+        });
+      }
+      if (ids.has(state.activeNoteId)) {
+        state.activeNoteId = cat.notes[0].id;
+        noteTextarea.value = cat.notes[0].text || "";
+        editorTimestamp.textContent = formatEditorDate(cat.notes[0].updatedAt);
+      }
+      selectedIds.clear();
+      selectMode = false;
+      bulkDeleteBtn.style.display = "none";
+      saveState();
+      silentResetCue();
+      renderList();
+    }
+
+    function renderList() {
+      const cat = getActiveCategory();
+      listLargeTitle.textContent = cat.name;
+      selectModeBtn.textContent = selectMode ? "Done" : "Select";
+      bulkDeleteBtn.style.display = selectMode && selectedIds.size > 0 ? "inline-flex" : "none";
+      notesListContainer.classList.toggle("select-mode", selectMode);
+
+      const query = (searchInput.value || "").trim().toLowerCase();
+      const filtered = cat.notes
+        .filter((n) => !query || (n.text || "").toLowerCase().includes(query))
+        .sort((a, b) => b.updatedAt - a.updatedAt);
+
+      const pinned = filtered.filter((n) => n.pinned);
+      const recent = filtered.filter((n) => !n.pinned);
+
+      notesListContainer.innerHTML = "";
+
+      function appendGroup(label, items) {
+        if (!items.length) return;
+        const heading = document.createElement("div");
+        heading.className = "section-label";
+        heading.textContent = label;
+        notesListContainer.appendChild(heading);
+
+        const group = document.createElement("div");
+        group.className = "notes-group";
+
+        items.forEach((note) => {
+          const { title, preview } = extractTitleAndPreview(note.text);
+          const wrap = document.createElement("div");
+          wrap.className = "note-row-wrap";
+
+          const delBg = document.createElement("button");
+          delBg.type = "button";
+          delBg.className = "note-row-delete-bg";
+          delBg.textContent = "Delete";
+          delBg.addEventListener("click", (e) => {
+            e.stopPropagation();
+            deleteNotesByIds(new Set([note.id]));
+          });
+
+          const inner = document.createElement("div");
+          inner.className = "note-row-inner" + (selectedIds.has(note.id) ? " selected" : "");
+
+          const check = document.createElement("span");
+          check.className = "note-select-check";
+          check.textContent = "✓";
+
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "note-row";
+          btn.innerHTML = `
+            <div class="note-row-title"></div>
+            <div class="note-row-meta">
+              <span class="note-row-date"></span>
+              <span class="note-row-preview"></span>
+            </div>
+          `;
+          btn.querySelector(".note-row-title").textContent = title;
+          btn.querySelector(".note-row-date").textContent = formatListDate(note.updatedAt);
+          btn.querySelector(".note-row-preview").textContent = preview;
+
+          let touchStartX = 0;
+          inner.addEventListener("touchstart", (e) => {
+            touchStartX = e.touches[0].clientX;
+          }, { passive: true });
+          inner.addEventListener("touchend", (e) => {
+            const dx = e.changedTouches[0].clientX - touchStartX;
+            if (dx < -45) inner.classList.add("swiped");
+            else if (dx > 35) inner.classList.remove("swiped");
+          }, { passive: true });
+
+          btn.addEventListener("click", () => {
+            if (inner.classList.contains("swiped")) {
+              inner.classList.remove("swiped");
+              return;
+            }
+            if (selectMode) {
+              if (selectedIds.has(note.id)) selectedIds.delete(note.id);
+              else selectedIds.add(note.id);
+              bulkDeleteBtn.style.display = selectedIds.size > 0 ? "inline-flex" : "none";
+              inner.classList.toggle("selected", selectedIds.has(note.id));
+              return;
+            }
+            // Send ONLY the note title on open/click
+            const noteTitle = extractTitleAndPreview(note.text).title;
+            if (state.bridgeEnabled && noteTitle && noteTitle !== "New Note") {
+              bridge.sendCue(noteTitle, { force: true }).catch(() => {});
+            }
+            openNote(note.id);
+          });
+
+          inner.appendChild(check);
+          inner.appendChild(btn);
+          wrap.appendChild(delBg);
+          wrap.appendChild(inner);
+          group.appendChild(wrap);
+        });
+
+        notesListContainer.appendChild(group);
+      }
+
+      if (!filtered.length) {
+        const empty = document.createElement("div");
+        empty.className = "list-empty";
+        empty.textContent = "No Notes";
+        notesListContainer.appendChild(empty);
+      } else {
+        appendGroup("Pinned", pinned);
+
+        const buckets = new Map();
+        recent.forEach((note) => {
+          const bucket = getChronologicalBucket(note.updatedAt);
+          if (!buckets.has(bucket)) buckets.set(bucket, []);
+          buckets.get(bucket).push(note);
+        });
+        buckets.forEach((items, label) => appendGroup(label, items));
+      }
+
+      notesCount.textContent = `${cat.notes.length} ${cat.notes.length === 1 ? "Note" : "Notes"}`;
+    }
+
+    function openNote(id) {
+      state.activeNoteId = id;
+      const note = getActiveNote();
+      noteTextarea.value = note.text || "";
+      editorTimestamp.textContent = formatEditorDate(note.updatedAt);
+      saveState();
+      appShell.classList.remove("show-list");
+    }
+
+    function createNewNote() {
+      const cat = getActiveCategory();
+      const now = Date.now();
+      const note = {
+        id: "note-" + now,
+        text: "",
+        updatedAt: now,
+        pinned: false
+      };
+      cat.notes.unshift(note);
+      state.activeNoteId = note.id;
+      saveState();
+      noteTextarea.value = "";
+      editorTimestamp.textContent = formatEditorDate(now);
+      appShell.classList.remove("show-list");
+      silentResetCue();
+      renderList();
+      setTimeout(() => noteTextarea.focus(), 60);
+    }
+
+    function renderSecretMenu() {
+      bridgeEnabledToggle.checked = !!state.bridgeEnabled;
+      bridgeUrlInput.value = state.bridgeBaseUrl || window.ThumperBridge.DEFAULT_BASE_URL;
+      cooldownMsInput.value = Number(state.cooldownMs) || 2500;
+      minGapMsInput.value = Number(state.minGapMs) || 450;
+      debounceMsInput.value = Number(state.debounceMs) || 500;
+
+      categoryListEl.innerHTML = "";
+      state.categories.forEach((cat) => {
+        const row = document.createElement("div");
+        row.className = "cat-item" + (cat.id === state.activeCategoryId ? " active" : "");
+
+        const mainBtn = document.createElement("button");
+        mainBtn.type = "button";
+        mainBtn.className = "cat-item-main";
+        mainBtn.textContent = `${cat.name} (${cat.notes.length})`;
+        mainBtn.addEventListener("click", () => {
+          state.activeCategoryId = cat.id;
+          state.activeNoteId = cat.notes[0] ? cat.notes[0].id : "";
+          saveState();
+          renderList();
+          renderSecretMenu();
+          closeSecretMenu();
+          appShell.classList.add("show-list");
+        });
+
+        const actions = document.createElement("div");
+        actions.className = "cat-item-actions";
+
+        if (!cat.builtIn) {
+          const renameBtn = document.createElement("button");
+          renameBtn.type = "button";
+          renameBtn.className = "mini-btn";
+          renameBtn.textContent = "Rename";
+          renameBtn.addEventListener("click", () => {
+            const next = prompt("Rename category", cat.name);
+            if (next && next.trim()) {
+              cat.name = next.trim();
+              saveState();
+              renderList();
+              renderSecretMenu();
+            }
+          });
+          actions.appendChild(renameBtn);
+        }
+
+        if (state.categories.length > 1) {
+          const delBtn = document.createElement("button");
+          delBtn.type = "button";
+          delBtn.className = "mini-btn danger";
+          delBtn.textContent = "Delete";
+          delBtn.addEventListener("click", () => {
+            state.categories = state.categories.filter((c) => c.id !== cat.id);
+            if (state.activeCategoryId === cat.id) {
+              state.activeCategoryId = state.categories[0].id;
+              state.activeNoteId = state.categories[0].notes[0]?.id || "";
+            }
+            saveState();
+            renderList();
+            renderSecretMenu();
+          });
+          actions.appendChild(delBtn);
+        }
+
+        row.appendChild(mainBtn);
+        row.appendChild(actions);
+        categoryListEl.appendChild(row);
+      });
+    }
+
+    function openSecretMenu() {
+      renderSecretMenu();
+      secretBackdrop.classList.add("open");
+    }
+
+    function closeSecretMenu() {
+      secretBackdrop.classList.remove("open");
+    }
+
+    function bindSecretHeaderTriggers() {
+      let titleTimer = null;
+      const startTitlePress = () => {
+        clearTimeout(titleTimer);
+        titleTimer = setTimeout(openSecretMenu, 1000);
+      };
+      const cancelTitlePress = () => clearTimeout(titleTimer);
+
+      listLargeTitle.addEventListener("touchstart", startTitlePress, { passive: true });
+      listLargeTitle.addEventListener("touchend", cancelTitlePress, { passive: true });
+      listLargeTitle.addEventListener("touchcancel", cancelTitlePress, { passive: true });
+      listLargeTitle.addEventListener("mousedown", startTitlePress);
+      listLargeTitle.addEventListener("mouseup", cancelTitlePress);
+      listLargeTitle.addEventListener("mouseleave", cancelTitlePress);
+
+      searchWrap.addEventListener("click", () => {
+        secretTapCount += 1;
+        clearTimeout(secretTapTimer);
+        secretTapTimer = setTimeout(() => { secretTapCount = 0; }, 700);
+        if (secretTapCount >= 3) {
+          secretTapCount = 0;
+          openSecretMenu();
+        }
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if ((e.metaKey || e.ctrlKey) && e.shiftKey && e.key.toLowerCase() === "k") {
+          e.preventDefault();
+          openSecretMenu();
+        }
+      });
+    }
+
+    // Bindings
+    foldersBtn.addEventListener("click", openSecretMenu);
+    selectModeBtn.addEventListener("click", () => {
+      selectMode = !selectMode;
+      selectedIds.clear();
+      renderList();
+    });
+    bulkDeleteBtn.addEventListener("click", () => {
+      if (selectedIds.size) deleteNotesByIds(new Set(selectedIds));
+    });
+
+    listNewNoteBtn.addEventListener("click", createNewNote);
+    editorNewNoteBtn.addEventListener("click", createNewNote);
+    deleteNoteBtn.addEventListener("click", () => {
+      const note = getActiveNote();
+      deleteNotesByIds(new Set([note.id]));
+      appShell.classList.add("show-list");
+    });
+
+    backToListBtn.addEventListener("click", () => {
+      flushCue(false);
+      renderList();
+      appShell.classList.add("show-list");
+    });
+
+    shareBtn.addEventListener("click", () => {
+      if (navigator.share && noteTextarea.value) {
+        navigator.share({ text: noteTextarea.value }).catch(() => {});
+      }
+    });
+
+    searchInput.addEventListener("input", renderList);
+
+    listScroll.addEventListener("scroll", () => {
+      if (scrollTicking) return;
+      scrollTicking = true;
+
+      requestAnimationFrame(() => {
+        scrollTicking = false;
+        const now = performance.now();
+        const currentTop = Math.max(0, listScroll.scrollTop);
+        const delta = currentTop - lastListScrollTop;
+        lastListScrollTop = currentTop;
+
+        if (currentTop <= 18) {
+          if (isHeaderCollapsed) {
+            isHeaderCollapsed = false;
+            listHeader.classList.remove("collapsed");
+            headerLockedUntil = now + 180;
+          }
+          return;
+        }
+
+        if (now < headerLockedUntil || Math.abs(delta) < 4) {
+          return;
+        }
+
+        if (!isHeaderCollapsed && delta > 4 && currentTop > 56) {
+          isHeaderCollapsed = true;
+          listHeader.classList.add("collapsed");
+          headerLockedUntil = now + 180;
+        } else if (isHeaderCollapsed && delta < -6) {
+          isHeaderCollapsed = false;
+          listHeader.classList.remove("collapsed");
+          headerLockedUntil = now + 180;
+        }
+      });
+    }, { passive: true });
+
+    noteTextarea.addEventListener("input", () => {
+      const note = getActiveNote();
+      note.text = noteTextarea.value;
+      note.updatedAt = Date.now();
+      saveState();
+      editorTimestamp.textContent = formatEditorDate(note.updatedAt);
+      scheduleFlush();
+    });
+
+    noteTextarea.addEventListener("blur", () => flushCue(false));
+    window.addEventListener("pagehide", () => flushCue(false));
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) flushCue(false);
+    });
+
+    // Hidden 1-second long-press on timestamp to force re-send
+    const startTsPress = () => {
+      clearTimeout(longPressTimer);
+      longPressTimer = setTimeout(() => flushCue(true), 1000);
+    };
+    const cancelTsPress = () => clearTimeout(longPressTimer);
+    editorTimestamp.addEventListener("touchstart", startTsPress, { passive: true });
+    editorTimestamp.addEventListener("touchend", cancelTsPress, { passive: true });
+    editorTimestamp.addEventListener("touchcancel", cancelTsPress, { passive: true });
+    editorTimestamp.addEventListener("mousedown", startTsPress);
+    editorTimestamp.addEventListener("mouseup", cancelTsPress);
+    editorTimestamp.addEventListener("mouseleave", cancelTsPress);
+
+    // Secret menu actions
+    secretCloseBtn.addEventListener("click", closeSecretMenu);
+    secretBackdrop.addEventListener("click", (e) => {
+      if (e.target === secretBackdrop) closeSecretMenu();
+    });
+
+    addCategoryBtn.addEventListener("click", () => {
+      const name = (newCategoryInput.value || "").trim();
+      if (!name) return;
+      const now = Date.now();
+      const id = "cat-" + now;
+      const noteId = "note-" + now;
+      state.categories.push({
+        id,
+        name,
+        builtIn: false,
+        notes: [{ id: noteId, text: "", updatedAt: now, pinned: false }]
+      });
+      state.activeCategoryId = id;
+      state.activeNoteId = noteId;
+      newCategoryInput.value = "";
+      saveState();
+      renderList();
+      renderSecretMenu();
+    });
+
+    bridgeEnabledToggle.addEventListener("change", () => {
+      state.bridgeEnabled = bridgeEnabledToggle.checked;
+      saveState();
+    });
+
+    bridgeUrlInput.addEventListener("change", () => {
+      state.bridgeBaseUrl = bridge.setBaseUrl(bridgeUrlInput.value);
+      saveState();
+    });
+
+    cooldownMsInput.addEventListener("change", () => {
+      state.cooldownMs = Math.max(200, Math.min(15000, Number(cooldownMsInput.value) || 2500));
+      bridge = createBridgeFromState();
+      saveState();
+    });
+
+    minGapMsInput.addEventListener("change", () => {
+      state.minGapMs = Math.max(100, Math.min(5000, Number(minGapMsInput.value) || 450));
+      bridge = createBridgeFromState();
+      saveState();
+    });
+
+    debounceMsInput.addEventListener("change", () => {
+      state.debounceMs = Math.max(150, Math.min(5000, Number(debounceMsInput.value) || 500));
+      saveState();
+    });
+
+    forceSendBtn.addEventListener("click", () => {
+      flushCue(true);
+      closeSecretMenu();
+    });
+
+    resetBridgeBtn.addEventListener("click", () => {
+      silentResetCue();
+      closeSecretMenu();
+    });
+
+    restoreDefaultsBtn.addEventListener("click", () => {
+      state = buildDefaultState();
+      bridge = createBridgeFromState();
+      saveState();
+      renderList();
+      renderSecretMenu();
+      const note = getActiveNote();
+      noteTextarea.value = note.text || "";
+      editorTimestamp.textContent = formatEditorDate(note.updatedAt);
+      secretStatus.textContent = "Defaults restored";
+    });
+
+    secretNewNoteBtn.addEventListener("click", () => {
+      closeSecretMenu();
+      createNewNote();
+    });
+
+    bindSecretHeaderTriggers();
+    renderList();
+    appShell.classList.add("show-list");
+  })();
+  </script>
+</body>
+</html>
